@@ -537,11 +537,59 @@ function positionPopover(rect) {
   popover.style.left = left + 'px';
 }
 
-async function fetchDefinition(word) {
-  if (defCache[word]) return defCache[word];
+// Common contractions never appear in a dictionary API on their own,
+// so they get a direct answer instead of a wasted lookup + "not found".
+const CONTRACTIONS = {
+  "don't": 'do not', "doesn't": 'does not', "didn't": 'did not',
+  "isn't": 'is not', "wasn't": 'was not', "aren't": 'are not', "weren't": 'were not',
+  "can't": 'cannot', "couldn't": 'could not', "won't": 'will not', "wouldn't": 'would not',
+  "shouldn't": 'should not', "mustn't": 'must not', "hasn't": 'has not', "haven't": 'have not',
+  "hadn't": 'had not', "it's": 'it is', "that's": 'that is', "there's": 'there is',
+  "here's": 'here is', "what's": 'what is', "let's": 'let us',
+  "i'm": 'I am', "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is',
+  "i've": 'I have', "you've": 'you have', "we've": 'we have', "they've": 'they have',
+  "i'll": 'I will', "you'll": 'you will', "we'll": 'we will', "they'll": 'they will', "he'll": 'he will', "she'll": 'she will',
+  "i'd": 'I would', "you'd": 'you would', "we'd": 'we would', "they'd": 'they would', "he'd": 'he would', "she'd": 'she would',
+};
+
+// Names and titles from the built-in stories, plus common titles — these
+// are expected to have no dictionary entry, so we say so plainly instead
+// of showing a generic "not found".
+const PROPER_NOUNS = new Set([
+  'mina', 'jun', 'yuna', 'sora', 'emma', 'daniel', 'bolt', 'kim', 'lee', 'park', 'mr', 'mrs',
+]);
+
+// Guesses at the base (dictionary) form of an inflected word, tried in
+// order when the exact word isn't found — e.g. "walked" -> "walk",
+// "cried" -> "cry", "running" -> "run".
+function stemGuesses(word) {
+  const guesses = [];
+  if (word.endsWith("'s") && word.length > 3) guesses.push(word.slice(0, -2));
+  if (/(.)\1ed$/.test(word)) guesses.push(word.slice(0, -3));
+  if (word.endsWith('ied') && word.length > 4) guesses.push(word.slice(0, -3) + 'y');
+  if (word.endsWith('ed') && word.length > 3) {
+    guesses.push(word.slice(0, -2));
+    guesses.push(word.slice(0, -1));
+  }
+  if (/(.)\1ing$/.test(word)) guesses.push(word.slice(0, -4));
+  if (word.endsWith('ing') && word.length > 5) {
+    guesses.push(word.slice(0, -3));
+    guesses.push(word.slice(0, -3) + 'e');
+  }
+  if (word.endsWith('ies') && word.length > 4) guesses.push(word.slice(0, -3) + 'y');
+  if (word.endsWith('es') && word.length > 3) guesses.push(word.slice(0, -2));
+  if (word.endsWith('s') && word.length > 3) guesses.push(word.slice(0, -1));
+  return [...new Set(guesses)];
+}
+
+// Tries the dictionary API for exactly one word. Distinguishes a real
+// "this word doesn't exist" (404) from a transient failure (offline,
+// timeout, rate limit) so only genuine misses get cached forever.
+async function fetchDefinitionRaw(word) {
   try {
     const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
-    if (!res.ok) throw new Error('not found');
+    if (res.status === 404) return { ok: false, notFound: true };
+    if (!res.ok) return { ok: false, transient: true };
     const data = await res.json();
     const first = data[0];
     const phonetic = first.phonetic || (first.phonetics || []).find(p => p.text)?.text || '';
@@ -549,24 +597,79 @@ async function fetchDefinition(word) {
       partOfSpeech: m.partOfSpeech,
       definitions: (m.definitions || []).slice(0, 2).map(d => ({ definition: d.definition, example: d.example })),
     }));
-    const entry = { found: true, phonetic, meanings };
-    defCache[word] = entry;
-    saveDefCache();
-    return entry;
+    return { ok: true, entry: { found: true, phonetic, meanings } };
   } catch (err) {
-    const entry = { found: false };
+    return { ok: false, transient: true };
+  }
+}
+
+async function fetchDefinition(word) {
+  if (defCache[word]) return defCache[word];
+
+  if (CONTRACTIONS[word]) {
+    const entry = { found: true, phonetic: '', meanings: [{ partOfSpeech: 'contraction', definitions: [{ definition: `줄임말: "${CONTRACTIONS[word]}"` }] }] };
     defCache[word] = entry;
     saveDefCache();
     return entry;
   }
+  if (PROPER_NOUNS.has(word)) {
+    const entry = { found: false, isProperNoun: true };
+    defCache[word] = entry;
+    saveDefCache();
+    return entry;
+  }
+
+  const direct = await fetchDefinitionRaw(word);
+  if (direct.ok) {
+    defCache[word] = direct.entry;
+    saveDefCache();
+    return direct.entry;
+  }
+  if (direct.transient) {
+    return { found: false, transient: true }; // not cached — retry next click
+  }
+
+  for (const guess of stemGuesses(word)) {
+    const r = await fetchDefinitionRaw(guess);
+    if (r.ok) {
+      const entry = { ...r.entry, baseForm: guess };
+      defCache[word] = entry;
+      saveDefCache();
+      return entry;
+    }
+  }
+
+  const entry = { found: false };
+  defCache[word] = entry;
+  saveDefCache();
+  return entry;
 }
 
 async function renderPopoverBody(word, entry, contextText, bookId) {
   const body = document.getElementById('popover-body');
   let html = `<div class="popover-word">${escapeHtml(word)} <button id="popover-speak-btn" class="icon-btn" title="발음 듣기">🔊</button></div>`;
-  if (entry.found) {
-    if (entry.phonetic) html += `<div class="popover-phonetic">${escapeHtml(entry.phonetic)}</div>`;
+
+  if (entry.isProperNoun) {
+    html += `<div class="popover-loading">이 단어는 이야기 속 이름(고유명사)이라 사전에는 없어요.</div>`;
+    const alreadySaved = vocab.some(v => v.word === word && v.bookId === bookId);
+    html += `<div class="popover-actions">
+      <button id="popover-add-btn" class="btn btn-primary" ${alreadySaved ? 'disabled' : ''}>${alreadySaved ? '단어장에 있음' : '단어장에 추가'}</button>
+    </div>`;
+    body.innerHTML = html;
+    document.getElementById('popover-speak-btn').addEventListener('click', () => speak(word, 0.8));
+    wireAddButton(word, entry, contextText, bookId, alreadySaved);
+    return;
   }
+
+  if (entry.transient) {
+    html += `<div class="popover-loading">사전에 잠깐 연결하지 못했어요. 단어를 다시 눌러주세요.</div>`;
+    body.innerHTML = html;
+    document.getElementById('popover-speak-btn').addEventListener('click', () => speak(word, 0.8));
+    return;
+  }
+
+  if (entry.found && entry.phonetic) html += `<div class="popover-phonetic">${escapeHtml(entry.phonetic)}</div>`;
+  if (entry.baseForm) html += `<div class="popover-phonetic">‘${escapeHtml(word)}’의 기본형 ‘${escapeHtml(entry.baseForm)}’ 결과예요</div>`;
   html += `<div class="popover-korean" id="popover-korean">뜻(한국어) 불러오는 중...</div>`;
   if (entry.found) {
     entry.meanings.forEach(m => {
@@ -586,7 +689,14 @@ async function renderPopoverBody(word, entry, contextText, bookId) {
   body.innerHTML = html;
 
   document.getElementById('popover-speak-btn').addEventListener('click', () => speak(word, 0.8));
+  wireAddButton(word, entry, contextText, bookId, alreadySaved);
 
+  const koEl = document.getElementById('popover-korean');
+  const koWord = await translateToKorean(word);
+  koEl.textContent = koWord ? `뜻: ${koWord}` : '한국어 뜻을 가져오지 못했어요.';
+}
+
+function wireAddButton(word, entry, contextText, bookId, alreadySaved) {
   const addBtn = document.getElementById('popover-add-btn');
   if (addBtn && !alreadySaved) {
     addBtn.addEventListener('click', () => {
@@ -596,10 +706,6 @@ async function renderPopoverBody(word, entry, contextText, bookId) {
       document.querySelectorAll(`.word[data-word="${cssEscape(word)}"]`).forEach(el => el.classList.add('saved'));
     });
   }
-
-  const koEl = document.getElementById('popover-korean');
-  const koWord = await translateToKorean(word);
-  koEl.textContent = koWord ? `뜻: ${koWord}` : '한국어 뜻을 가져오지 못했어요.';
 }
 
 function cssEscape(s) {
