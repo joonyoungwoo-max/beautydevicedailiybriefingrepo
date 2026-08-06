@@ -865,5 +865,21 @@ document.getElementById('btn-card-again').addEventListener('click', () => {
   renderFlashcard();
 });
 
+// ---------- in-app browser warning ----------
+// KakaoTalk's built-in browser (and similar in-app browsers) often
+// blocks fetch() calls to third-party APIs, breaking the dictionary
+// and translation features even though the rest of the app works fine.
+// KakaoTalk's WebView includes "KAKAOTALK" in its user agent, and
+// supports a special URL scheme to hand the current page off to the
+// device's real default browser.
+(function checkInAppBrowser() {
+  const ua = navigator.userAgent || '';
+  if (!/KAKAOTALK/i.test(ua)) return;
+  const banner = document.getElementById('inapp-browser-banner');
+  const link = document.getElementById('btn-open-external');
+  link.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  banner.classList.remove('hidden');
+})();
+
 // ---------- init ----------
 renderLibrary();
