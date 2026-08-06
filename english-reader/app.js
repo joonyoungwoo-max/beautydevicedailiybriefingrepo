@@ -1,0 +1,514 @@
+// English Reader — self-study English reading app.
+// All data lives in localStorage; no backend. Dictionary lookups use
+// the free api.dictionaryapi.dev API from the reader's own browser.
+
+const LS = {
+  books: 'er_books_v1',
+  vocab: 'er_vocab_v1',
+  defCache: 'er_defcache_v1',
+};
+
+// ---------- storage helpers ----------
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    console.error('Failed to parse', key, e);
+    return fallback;
+  }
+}
+function saveJSON(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+let books = loadJSON(LS.books, []);
+let vocab = loadJSON(LS.vocab, []);
+let defCache = loadJSON(LS.defCache, {});
+
+function saveBooks() { saveJSON(LS.books, books); }
+function saveVocab() { saveJSON(LS.vocab, vocab); }
+function saveDefCache() { saveJSON(LS.defCache, defCache); }
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+// ---------- toast ----------
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+// ---------- view switching ----------
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'library') renderLibrary();
+  if (name === 'vocab') renderVocabList();
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+// ---------- text splitting ----------
+function splitParagraphs(text) {
+  const lines = text.split(/\r\n|\r|\n/);
+  const paras = [];
+  let current = [];
+  for (const line of lines) {
+    if (line.trim() === '') {
+      if (current.length) { paras.push(current.join(' ').trim()); current = []; }
+    } else {
+      current.push(line.trim());
+    }
+  }
+  if (current.length) paras.push(current.join(' ').trim());
+
+  // Further split overly long paragraphs into ~500-char sentence groups
+  // so difficulty badges stay meaningful and paragraphs stay scannable.
+  const result = [];
+  for (const p of paras) {
+    if (p.length <= 600) { result.push(p); continue; }
+    const sentences = p.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g) || [p];
+    let chunk = '';
+    for (const s of sentences) {
+      if (chunk.length + s.length > 500 && chunk.length > 0) {
+        result.push(chunk.trim());
+        chunk = '';
+      }
+      chunk += s;
+    }
+    if (chunk.trim()) result.push(chunk.trim());
+  }
+  return result.filter(p => p.length > 0);
+}
+
+// ---------- difficulty scoring ----------
+function analyzeParagraph(text) {
+  const words = text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
+  const total = words.length || 1;
+  const uncommon = words.filter(w => !isCommonWord(w)).length;
+  const uncommonRatio = uncommon / total;
+  const sentenceCount = (text.match(/[.!?]+/g) || [text]).length || 1;
+  const avgWordsPerSentence = total / sentenceCount;
+  const score = uncommonRatio * 60 + Math.min(avgWordsPerSentence / 25, 1) * 40;
+  let level = 'easy';
+  if (score > 55) level = 'hard';
+  else if (score > 28) level = 'medium';
+  return { level, uncommonRatio, wordCount: total };
+}
+
+const LEVEL_LABEL = { easy: '쉬움', medium: '보통', hard: '어려움' };
+
+// ---------- library rendering ----------
+function renderLibrary() {
+  const list = document.getElementById('book-list');
+  const empty = document.getElementById('library-empty');
+  list.innerHTML = '';
+  if (books.length === 0) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  books.slice().sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)).forEach(book => {
+    const pct = book.paragraphs.length ? Math.round((book.progressIndex / book.paragraphs.length) * 100) : 0;
+    const card = document.createElement('div');
+    card.className = 'book-card';
+    card.innerHTML = `
+      <h3>${escapeHtml(book.title)}</h3>
+      <div class="meta">${book.paragraphs.length}개 문단 · ${pct}% 읽음</div>
+      <div class="book-progress-outer"><div class="book-progress-inner" style="width:${pct}%"></div></div>
+      <div class="book-card-actions">
+        <button class="btn btn-primary btn-open">${pct > 0 ? '이어서 읽기' : '읽기 시작'}</button>
+        <button class="btn btn-ghost btn-restart">처음부터</button>
+      </div>
+    `;
+    card.querySelector('.btn-open').addEventListener('click', () => openReader(book.id));
+    card.querySelector('.btn-restart').addEventListener('click', () => {
+      book.progressIndex = 0;
+      saveBooks();
+      openReader(book.id);
+    });
+    list.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- add book modal ----------
+const addBookModal = document.getElementById('add-book-modal');
+document.getElementById('btn-add-book').addEventListener('click', () => {
+  document.getElementById('new-book-title').value = '';
+  document.getElementById('new-book-text').value = '';
+  document.getElementById('new-book-file').value = '';
+  addBookModal.classList.remove('hidden');
+});
+document.getElementById('btn-cancel-add-book').addEventListener('click', () => addBookModal.classList.add('hidden'));
+document.getElementById('new-book-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('new-book-text').value = reader.result;
+    if (!document.getElementById('new-book-title').value.trim()) {
+      document.getElementById('new-book-title').value = file.name.replace(/\.txt$/i, '');
+    }
+  };
+  reader.readAsText(file);
+});
+document.getElementById('btn-save-book').addEventListener('click', () => {
+  const title = document.getElementById('new-book-title').value.trim();
+  const text = document.getElementById('new-book-text').value;
+  if (!title) { showToast('제목을 입력해주세요'); return; }
+  if (!text.trim()) { showToast('텍스트를 입력하거나 파일을 업로드해주세요'); return; }
+  const paragraphs = splitParagraphs(text);
+  const book = {
+    id: uid(),
+    title,
+    paragraphs,
+    progressIndex: 0,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  books.push(book);
+  saveBooks();
+  addBookModal.classList.add('hidden');
+  openReader(book.id);
+});
+
+// ---------- reader ----------
+let currentBookId = null;
+let paragraphOffsets = [];
+
+function openReader(bookId) {
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  currentBookId = bookId;
+  document.getElementById('reader-title').textContent = book.title;
+  const content = document.getElementById('reader-content');
+  content.innerHTML = '';
+
+  book.paragraphs.forEach((paraText, idx) => {
+    const { level, wordCount } = analyzeParagraph(paraText);
+    const p = document.createElement('div');
+    p.className = 'paragraph';
+    p.dataset.index = idx;
+
+    const badge = document.createElement('span');
+    badge.className = 'paragraph-meta level-' + level;
+    badge.textContent = `${LEVEL_LABEL[level]} · ${wordCount}단어`;
+    p.appendChild(badge);
+    p.appendChild(document.createElement('br'));
+
+    p.appendChild(renderParagraphWords(paraText, book.id));
+    content.appendChild(p);
+  });
+
+  switchViewOnly('reader');
+  updateReaderProgressBar(book);
+
+  // compute offsets after layout, then restore scroll position
+  requestAnimationFrame(() => {
+    const paraEls = content.querySelectorAll('.paragraph');
+    paragraphOffsets = Array.from(paraEls).map(el => el.offsetTop);
+    if (book.progressIndex > 0 && paraEls[book.progressIndex]) {
+      content.scrollTop = paragraphOffsets[book.progressIndex] - 20;
+    }
+  });
+}
+
+function renderParagraphWords(text, bookId) {
+  const frag = document.createDocumentFragment();
+  const re = /[A-Za-z]+(?:'[A-Za-z]+)?/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const word = match[0];
+    const span = document.createElement('span');
+    span.className = 'word';
+    const norm = word.toLowerCase();
+    if (!isCommonWord(norm)) span.classList.add('uncommon');
+    if (vocab.some(v => v.word === norm)) span.classList.add('saved');
+    span.textContent = word;
+    span.dataset.word = norm;
+    span.addEventListener('click', (e) => onWordClick(e, norm, text, bookId));
+    frag.appendChild(span);
+    lastIndex = re.lastIndex;
+  }
+  if (lastIndex < text.length) frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+  return frag;
+}
+
+function switchViewOnly(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+}
+
+function updateReaderProgressBar(book) {
+  const pct = book.paragraphs.length ? Math.round((book.progressIndex / book.paragraphs.length) * 100) : 0;
+  document.getElementById('reader-progress-bar').style.width = pct + '%';
+}
+
+document.getElementById('btn-back-to-library').addEventListener('click', () => {
+  currentBookId = null;
+  switchView('library');
+});
+
+document.getElementById('btn-delete-book').addEventListener('click', () => {
+  if (!currentBookId) return;
+  if (!confirm('이 원서를 삭제할까요? 저장된 단어는 유지됩니다.')) return;
+  books = books.filter(b => b.id !== currentBookId);
+  saveBooks();
+  currentBookId = null;
+  switchView('library');
+});
+
+// track reading progress on scroll
+document.getElementById('reader-content').addEventListener('scroll', debounce((e) => {
+  if (!currentBookId || paragraphOffsets.length === 0) return;
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  const scrollTop = e.target.scrollTop + 40;
+  let idx = 0;
+  for (let i = 0; i < paragraphOffsets.length; i++) {
+    if (paragraphOffsets[i] <= scrollTop) idx = i; else break;
+  }
+  if (idx !== book.progressIndex) {
+    book.progressIndex = idx;
+    book.updatedAt = Date.now();
+    saveBooks();
+    updateReaderProgressBar(book);
+  }
+}, 300));
+
+function debounce(fn, wait) {
+  let t;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), wait);
+  };
+}
+
+// ---------- word popover + dictionary lookup ----------
+const popover = document.getElementById('word-popover');
+document.getElementById('popover-close').addEventListener('click', () => popover.classList.add('hidden'));
+document.addEventListener('click', (e) => {
+  if (!popover.classList.contains('hidden') && !popover.contains(e.target) && !e.target.classList.contains('word')) {
+    popover.classList.add('hidden');
+  }
+});
+
+async function onWordClick(e, word, contextText, bookId) {
+  e.stopPropagation();
+  const rect = e.target.getBoundingClientRect();
+  popover.classList.remove('hidden');
+  positionPopover(rect);
+  const body = document.getElementById('popover-body');
+  body.innerHTML = `<div class="popover-word">${escapeHtml(word)}</div><div class="popover-loading">뜻을 찾는 중...</div>`;
+
+  const entry = await fetchDefinition(word);
+  renderPopoverBody(word, entry, contextText, bookId);
+}
+
+function positionPopover(rect) {
+  const margin = 10;
+  let top = rect.bottom + margin;
+  let left = rect.left;
+  const maxLeft = window.innerWidth - 340;
+  if (left > maxLeft) left = Math.max(10, maxLeft);
+  if (top > window.innerHeight - 200) top = Math.max(10, rect.top - 210);
+  popover.style.top = top + 'px';
+  popover.style.left = left + 'px';
+}
+
+async function fetchDefinition(word) {
+  if (defCache[word]) return defCache[word];
+  try {
+    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+    if (!res.ok) throw new Error('not found');
+    const data = await res.json();
+    const first = data[0];
+    const phonetic = first.phonetic || (first.phonetics || []).find(p => p.text)?.text || '';
+    const meanings = (first.meanings || []).slice(0, 2).map(m => ({
+      partOfSpeech: m.partOfSpeech,
+      definitions: (m.definitions || []).slice(0, 2).map(d => ({ definition: d.definition, example: d.example })),
+    }));
+    const entry = { found: true, phonetic, meanings };
+    defCache[word] = entry;
+    saveDefCache();
+    return entry;
+  } catch (err) {
+    const entry = { found: false };
+    defCache[word] = entry;
+    saveDefCache();
+    return entry;
+  }
+}
+
+function renderPopoverBody(word, entry, contextText, bookId) {
+  const body = document.getElementById('popover-body');
+  let html = `<div class="popover-word">${escapeHtml(word)}</div>`;
+  if (entry.found) {
+    if (entry.phonetic) html += `<div class="popover-phonetic">${escapeHtml(entry.phonetic)}</div>`;
+    entry.meanings.forEach(m => {
+      html += `<div class="popover-pos">${escapeHtml(m.partOfSpeech)}</div>`;
+      m.definitions.forEach(d => {
+        html += `<div class="popover-def">${escapeHtml(d.definition)}</div>`;
+        if (d.example) html += `<div class="popover-example">e.g. ${escapeHtml(d.example)}</div>`;
+      });
+    });
+  } else {
+    html += `<div class="popover-loading">사전에서 뜻을 찾지 못했어요.</div>`;
+  }
+  const alreadySaved = vocab.some(v => v.word === word && v.bookId === bookId);
+  html += `<div class="popover-actions">
+    <button id="popover-add-btn" class="btn btn-primary" ${alreadySaved ? 'disabled' : ''}>${alreadySaved ? '단어장에 있음' : '단어장에 추가'}</button>
+  </div>`;
+  body.innerHTML = html;
+  const addBtn = document.getElementById('popover-add-btn');
+  if (addBtn && !alreadySaved) {
+    addBtn.addEventListener('click', () => {
+      addToVocab(word, entry, contextText, bookId);
+      addBtn.disabled = true;
+      addBtn.textContent = '단어장에 있음';
+      document.querySelectorAll(`.word[data-word="${cssEscape(word)}"]`).forEach(el => el.classList.add('saved'));
+    });
+  }
+}
+
+function cssEscape(s) {
+  return s.replace(/["\\]/g, '\\$&');
+}
+
+function addToVocab(word, entry, contextText, bookId) {
+  const book = books.find(b => b.id === bookId);
+  const definition = entry.found && entry.meanings[0]?.definitions[0]?.definition
+    ? entry.meanings[0].definitions[0].definition
+    : '(뜻 없음)';
+  vocab.push({
+    id: uid(),
+    word,
+    definition,
+    context: contextText.slice(0, 200),
+    bookId,
+    bookTitle: book ? book.title : '',
+    mastered: false,
+    addedAt: Date.now(),
+  });
+  saveVocab();
+  showToast(`"${word}" 단어장에 추가했어요`);
+}
+
+// ---------- vocab view ----------
+function renderVocabList() {
+  const list = document.getElementById('vocab-list');
+  const empty = document.getElementById('vocab-empty');
+  const search = document.getElementById('vocab-search').value.trim().toLowerCase();
+  const showMastered = document.getElementById('vocab-show-mastered').checked;
+
+  let items = vocab.filter(v => (showMastered || !v.mastered) && v.word.includes(search));
+  items = items.slice().sort((a, b) => b.addedAt - a.addedAt);
+
+  list.innerHTML = '';
+  if (items.length === 0) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  items.forEach(v => {
+    const row = document.createElement('div');
+    row.className = 'vocab-item' + (v.mastered ? ' mastered' : '');
+    row.innerHTML = `
+      <span class="vw-word">${escapeHtml(v.word)}</span>
+      <span class="vw-def">${escapeHtml(v.definition)}</span>
+      <span class="vw-source">${escapeHtml(v.bookTitle || '')}</span>
+      <button class="btn-toggle-mastered" title="${v.mastered ? '외운 단어 해제' : '외운 단어로 표시'}">${v.mastered ? '↺' : '✓'}</button>
+      <button class="btn-delete-vocab" title="삭제">🗑</button>
+    `;
+    row.querySelector('.btn-toggle-mastered').addEventListener('click', () => {
+      v.mastered = !v.mastered;
+      saveVocab();
+      renderVocabList();
+    });
+    row.querySelector('.btn-delete-vocab').addEventListener('click', () => {
+      vocab = vocab.filter(x => x.id !== v.id);
+      saveVocab();
+      renderVocabList();
+    });
+    list.appendChild(row);
+  });
+}
+document.getElementById('vocab-search').addEventListener('input', renderVocabList);
+document.getElementById('vocab-show-mastered').addEventListener('change', renderVocabList);
+
+// ---------- flashcards ----------
+const flashcardModal = document.getElementById('flashcard-modal');
+let flashDeck = [];
+let flashIndex = 0;
+
+document.getElementById('btn-start-flashcards').addEventListener('click', () => {
+  flashDeck = shuffle(vocab.filter(v => !v.mastered));
+  if (flashDeck.length === 0) { showToast('학습할 단어가 없어요'); return; }
+  flashIndex = 0;
+  flashcardModal.classList.remove('hidden');
+  renderFlashcard();
+});
+document.getElementById('btn-close-flashcards').addEventListener('click', () => {
+  flashcardModal.classList.add('hidden');
+  renderVocabList();
+});
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderFlashcard() {
+  const card = document.getElementById('flashcard');
+  card.classList.remove('flipped');
+  if (flashIndex >= flashDeck.length) {
+    document.getElementById('flashcard-progress').textContent = '완료!';
+    document.getElementById('flashcard-word').textContent = '🎉';
+    document.getElementById('flashcard-def').textContent = '오늘 학습을 마쳤어요';
+    document.getElementById('flashcard-source').textContent = '';
+    return;
+  }
+  const v = flashDeck[flashIndex];
+  document.getElementById('flashcard-progress').textContent = `${flashIndex + 1} / ${flashDeck.length}`;
+  document.getElementById('flashcard-word').textContent = v.word;
+  document.getElementById('flashcard-def').textContent = v.definition;
+  document.getElementById('flashcard-source').textContent = v.bookTitle ? `출처: ${v.bookTitle}` : '';
+}
+
+document.getElementById('flashcard').addEventListener('click', () => {
+  document.getElementById('flashcard').classList.toggle('flipped');
+});
+
+document.getElementById('btn-card-know').addEventListener('click', () => {
+  const v = flashDeck[flashIndex];
+  if (v) { v.mastered = true; saveVocab(); }
+  flashIndex++;
+  renderFlashcard();
+});
+document.getElementById('btn-card-again').addEventListener('click', () => {
+  flashIndex++;
+  renderFlashcard();
+});
+
+// ---------- init ----------
+renderLibrary();
