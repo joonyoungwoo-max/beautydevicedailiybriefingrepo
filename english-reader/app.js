@@ -425,6 +425,36 @@ const POS_KO = {
   exclamation: '감탄사', phrase: '구', idiom: '숙어', numeral: '수사',
 };
 
+// MyMemory is a translation-memory lookup, not a dictionary: short,
+// standalone function words (was, the, of...) often match an unrelated
+// stored sentence and come back with a nonsense gloss (e.g. "was" -> "바람").
+// These are exactly the words a beginner is most likely to click on out
+// of curiosity, so give them a hand-written gloss instead of asking MyMemory.
+const BASIC_WORD_KO = {
+  am: '(be동사) ~이다', is: '(be동사) ~이다', are: '(be동사) ~이다',
+  was: '(be동사의 과거형) ~이었다', were: '(be동사의 과거형) ~이었다',
+  be: '(be동사 원형) ~이다', been: '(be동사의 과거분사) ~이었던', being: '(be동사의 진행형) ~이고 있는',
+  the: '(정관사) 그, 저', a: '(부정관사) 하나의', an: '(부정관사) 하나의',
+  to: '~로, ~에게 / ~하는 것', of: '~의', in: '~ 안에', on: '~ 위에', at: '~에서',
+  for: '~을 위해', with: '~와 함께', from: '~로부터', by: '~에 의해', as: '~로서, ~처럼',
+  and: '그리고', or: '또는', but: '그러나', so: '그래서', if: '만약', because: '왜냐하면',
+  not: '~아니다', no: '아니오, 없는',
+  do: '(do동사) 하다', does: '(do동사) 하다', did: '(do동사의 과거형) 했다',
+  have: '가지다 / (완료형 조동사)', has: '가지다 / (완료형 조동사)', had: '가졌다 / (완료형 조동사 과거)',
+  will: '~할 것이다', would: '~할 것이다(과거·공손)', shall: '~할 것이다', should: '~해야 한다',
+  can: '~할 수 있다', could: '~할 수 있었다', may: '~일지도 모른다', might: '~일지도 모른다(약한 추측)', must: '~해야 한다',
+  this: '이것', that: '저것, 그것', these: '이것들', those: '저것들, 그것들',
+  i: '나', you: '당신, 너', he: '그', she: '그녀', it: '그것', we: '우리', they: '그들',
+  him: '그를', her: '그녀를', them: '그들을', us: '우리를', me: '나를',
+  his: '그의', its: '그것의', their: '그들의', our: '우리의', your: '당신의', my: '나의',
+};
+
+function glossWord(word) {
+  const hit = BASIC_WORD_KO[word.toLowerCase()];
+  if (hit) return Promise.resolve(hit);
+  return translateToKorean(word);
+}
+
 function translateChunk(text) {
   const key = 'w:' + text;
   if (translateCache[key]) return Promise.resolve(translateCache[key]);
@@ -661,17 +691,15 @@ async function renderPopoverBody(word, entry, contextText, bookId) {
     return;
   }
 
-  if (entry.transient) {
-    html += `<div class="popover-loading">사전에 잠깐 연결하지 못했어요. 단어를 다시 눌러주세요.</div>`;
-    body.innerHTML = html;
-    document.getElementById('popover-speak-btn').addEventListener('click', () => speak(word, 0.8));
-    return;
-  }
-
+  // A Korean gloss doesn't depend on the English dictionary API — show
+  // it even when that lookup is down or timed out (entry.transient),
+  // instead of hiding the one piece of info we can still provide.
   if (entry.found && entry.phonetic) html += `<div class="popover-phonetic">${escapeHtml(entry.phonetic)}</div>`;
   if (entry.baseForm) html += `<div class="popover-phonetic">‘${escapeHtml(word)}’의 기본형 ‘${escapeHtml(entry.baseForm)}’ 결과예요</div>`;
   html += `<div class="popover-korean" id="popover-korean">뜻(한국어) 불러오는 중...</div>`;
-  if (entry.found) {
+  if (entry.transient) {
+    html += `<div class="popover-loading">영어 사전에 잠깐 연결하지 못했어요. 단어를 다시 눌러주세요.</div>`;
+  } else if (entry.found) {
     entry.meanings.forEach(m => {
       html += `<div class="popover-pos">${escapeHtml(POS_KO[m.partOfSpeech] || m.partOfSpeech)}</div>`;
       m.definitions.forEach(d => {
@@ -692,7 +720,7 @@ async function renderPopoverBody(word, entry, contextText, bookId) {
   wireAddButton(word, entry, contextText, bookId, alreadySaved);
 
   const koEl = document.getElementById('popover-korean');
-  const koWord = await translateToKorean(word);
+  const koWord = await glossWord(word);
   koEl.textContent = koWord ? `뜻: ${koWord}` : '한국어 뜻을 가져오지 못했어요.';
 }
 
@@ -717,7 +745,7 @@ async function addToVocab(word, entry, contextText, bookId) {
   const definition = entry.found && entry.meanings[0]?.definitions[0]?.definition
     ? entry.meanings[0].definitions[0].definition
     : '(뜻 없음)';
-  const koDefinition = await translateToKorean(word);
+  const koDefinition = await glossWord(word);
   vocab.push({
     id: uid(),
     word,
