@@ -241,4 +241,232 @@ The old fisherman thought carefully. He remembered how happy they had been with 
 
 His wife thought about his words for a long time, and slowly, she agreed. They lived the rest of their days content by the sea, grateful for their good net, their warm home, and each other.`,
   },
+  {
+    id: 'builtin-crow-and-pitcher',
+    title: 'The Crow and the Pitcher',
+    blurb: '목마른 까마귀가 지혜를 발휘하는 짧은 우화 (쉬운 영어 각색)',
+    text: `On a hot summer day, a thirsty crow flew over a dry garden, looking for water. She had not had a drink all day, and her throat felt very dry.
+
+At last, she saw a tall pitcher standing near an old house. She flew down quickly and looked inside. There was water at the bottom, but only a little.
+
+The crow pushed her beak into the pitcher, but the water was too low. Her beak could not reach it, no matter how far she stretched her neck.
+
+She tried to push the pitcher over, but it was too heavy to move. She thought about flying away and giving up, but she was too thirsty to leave.
+
+Then she had an idea. Near the pitcher, small stones lay scattered on the ground. One by one, she picked up the stones with her beak and dropped them into the pitcher.
+
+Plop. Plop. Plop. Slowly, the water began to rise as each stone sank to the bottom.
+
+The crow kept working, dropping stone after stone into the pitcher, even though she was tired. She did not stop.
+
+Finally, the water rose high enough for her to reach it. She drank happily, feeling the cool water at last.
+
+"A little patience," she thought, "and a good idea, can solve even a difficult problem."`,
+  },
+  {
+    id: 'builtin-golden-eggs',
+    title: 'The Goose That Laid the Golden Eggs',
+    blurb: '욕심이 부른 결과를 보여주는 짧은 우화 (쉬운 영어 각색)',
+    text: `A poor farmer and his wife once owned a very special goose. Every morning, the goose laid one shining golden egg in her nest.
+
+The farmer sold the golden eggs at the market, and slowly, he and his wife became rich. They bought a bigger house, warm clothes, and good food. Their life became comfortable and easy.
+
+But as time passed, the farmer grew impatient. "One golden egg a day is too slow," he said to his wife. "If we had all the gold inside the goose right now, we would be rich immediately."
+
+His wife was not sure. "The goose gives us enough," she said. "Let's be thankful for what we have."
+
+But the farmer could not stop thinking about it. One morning, while his wife was away, he picked up a sharp knife and walked toward the goose.
+
+"I will open her up," he said to himself, "and take all the gold at once."
+
+He cut the goose open, but there was nothing special inside — no gold, no treasure, only the body of an ordinary goose. The goose died, and with her, the daily golden eggs disappeared forever.
+
+The farmer sat down sadly among the empty nest. He had lost everything because he wanted too much, too quickly.
+
+From then on, he remembered this lesson every day: being patient with what you already have is often wiser than reaching for more than you need.`,
+  },
+  {
+    id: 'builtin-wolf-in-sheep-clothing',
+    title: 'The Wolf in Sheep’s Clothing',
+    blurb: '겉모습만으로 믿으면 안 된다는 교훈을 담은 우화 (쉬운 영어 각색)',
+    text: `A hungry wolf lived near a large farm. Every day, he watched a flock of sheep grazing safely behind a strong fence, guarded closely by a careful shepherd.
+
+The wolf tried many times to catch a sheep, but the shepherd and his dogs always chased him away. He grew thinner and hungrier each week.
+
+One day, the wolf found an old sheepskin lying near a barn. He had a clever idea. He covered his body with the sheepskin, hiding his sharp teeth and gray fur underneath.
+
+Disguised as a sheep, the wolf walked slowly into the flock. The sheep did not notice anything strange, and even the shepherd walked right past him without looking twice.
+
+That evening, the shepherd led the flock into a small pen for the night, counting the sheep as they walked in one by one. The wolf, still wearing his disguise, walked in along with the others.
+
+In the middle of the night, while the sheep were sleeping, the wolf quietly chose a young lamb to catch. But as he reached for it, his foot became tangled in the loose sheepskin, and he stumbled, knocking over a wooden bucket.
+
+The loud noise woke the shepherd, who came running with a lantern. In the light, he saw gray fur peeking out from under the sheepskin.
+
+"A wolf!" he shouted, and the dogs quickly surrounded the frightened animal.
+
+The wolf's clever trick had finally failed him. From that night on, the shepherd checked his flock even more carefully, remembering that things are not always what they appear to be.`,
+  },
+  {
+    id: 'builtin-dog-and-bone',
+    title: 'The Dog and His Bone',
+    blurb: '욕심을 부리다 가진 것마저 잃는 개 이야기 (쉬운 영어 각색)',
+    text: `A dog once found a large, meaty bone near a butcher's shop. Delighted with his prize, he picked it up carefully in his mouth and trotted home along a quiet path.
+
+On his way, he had to cross a narrow wooden bridge over a calm, clear stream. As he walked across, he happened to look down into the water below.
+
+There, in the stream, he saw another dog looking up at him, holding what looked like an even bigger, meatier bone in its mouth.
+
+The dog did not realize he was only looking at his own reflection. "That bone looks much better than mine," he thought. "I want it too."
+
+Without thinking carefully, he opened his mouth to bark at the other dog and grab its bone. The moment he opened his mouth, his own bone fell out and dropped into the stream below, disappearing into the water with a small splash.
+
+The reflection disappeared too, of course, along with the imaginary bigger bone. The dog stood on the bridge, confused and empty-mouthed, staring down at the empty water.
+
+He had lost his real bone by wanting an imaginary one that was never really there.
+
+Slowly, hungry and a little wiser, he walked the rest of the way home, having learned that being greedy for more can sometimes cost you what you already have.`,
+  },
+  {
+    id: 'builtin-grandmas-garden',
+    title: 'Grandma’s Garden',
+    blurb: '할머니의 정원에서 배우는 따뜻한 일상 이야기 (초급 오리지널)',
+    text: `Every summer, Mina visited her grandmother's house in the countryside. Behind the small house was a garden full of vegetables and flowers.
+
+"Can I help you today?" Mina asked one morning, watching her grandmother water the tomato plants.
+
+"Of course," said Grandma, smiling. "Every good garden needs a helper."
+
+Grandma gave Mina a small basket and showed her how to pick ripe tomatoes gently, without hurting the plant. "Choose the red ones," she said. "The green ones need more time."
+
+They worked together for an hour, moving slowly down each row. Mina learned to pull weeds carefully, leaving the vegetables untouched. She learned that carrots grow underground, hidden until you pull the green leaves.
+
+At noon, they sat under a big tree with cups of cold water. "Gardening takes patience," Grandma said. "You plant a small seed, and you wait. You water it every day, even when nothing seems to happen. Then one day, there it is."
+
+Mina looked at the rows of tall tomato plants and colorful flowers. It was hard to imagine that they had all started as tiny seeds.
+
+Before Mina went home that evening, Grandma gave her a small bag of seeds. "Plant these at your own house," she said. "Water them, be patient, and check on them every day."
+
+Mina held the seeds carefully in her hands, excited to start her very own garden.`,
+  },
+  {
+    id: 'builtin-kite-too-high',
+    title: 'The Kite That Flew Too High',
+    blurb: '욕심부리다 소중한 것을 잃을 뻔한 소년의 이야기 (초급 오리지널)',
+    text: `On a windy spring afternoon, a boy named Jun ran across an open field, holding the string of a bright red kite. The kite lifted into the air and danced happily above his head.
+
+At first, Jun let out just a little string, and the kite flew at a comfortable height. His friends cheered as it dipped and turned in the wind.
+
+"Let it go higher!" one friend shouted. Jun smiled and released more string. The kite climbed higher, becoming smaller and smaller against the blue sky.
+
+"Higher! Higher!" his friends called out, excited. Jun kept releasing string until almost none was left on his spool.
+
+The kite was now so high that it looked like a tiny red dot. Jun felt proud, but suddenly, a strong gust of wind pulled hard on the string. He gripped it tightly, but the string slipped through his fingers.
+
+"No!" Jun shouted, chasing after the loose end of the string as it dragged across the grass. His friends ran with him, all trying to catch it.
+
+Just before the string disappeared over a fence, Jun dove forward and grabbed it with both hands. He pulled hard, slowly bringing the kite back down, breathing heavily with relief.
+
+"That was close," he said, holding the string firmly now, close to his body.
+
+From that day on, Jun always kept a good length of string in his hands, enjoying the height of his kite without ever letting it go too far.`,
+  },
+  {
+    id: 'builtin-rainy-day-school',
+    title: 'A Rainy Day at School',
+    blurb: '비 오는 날 교실에서 생긴 작은 소동 (초급 오리지널)',
+    text: `It rained heavily on Wednesday morning, and by the time the students arrived at school, everyone's shoes were wet.
+
+"No outdoor recess today," announced Mr. Kim, the teacher, as thunder rumbled outside the window. Several students groaned, but others smiled, already thinking of games they could play indoors.
+
+"Let's do something different," Mr. Kim said. "Today, we will have an indoor game day."
+
+He pushed the desks to the sides of the room, creating open space in the middle. From a cupboard, he pulled out board games, puzzles, and a box of colorful blocks.
+
+The students split into small groups. In one corner, a group worked together on a large puzzle showing a map of the world. In another corner, students built a tall tower using wooden blocks, laughing every time it wobbled.
+
+Near the window, two students played a quiet card game, watching the rain fall outside between turns.
+
+At one point, the tower of blocks crashed down loudly, and everyone turned to look. The students who built it laughed and immediately began rebuilding it, even taller than before.
+
+By lunchtime, the rain had not stopped, but nobody seemed to mind anymore. The classroom was full of laughter, chatter, and the sound of falling blocks.
+
+"Sometimes," Mr. Kim said, smiling as he watched the class, "a rainy day can turn into a fun day, if you make the best of it."`,
+  },
+  {
+    id: 'builtin-new-neighbor',
+    title: 'The New Neighbor',
+    blurb: '새로 이사 온 이웃과 친구가 되는 이야기 (초급 오리지널)',
+    text: `A moving truck parked in front of the empty house next door on a Saturday morning. Sora watched from her window as boxes and furniture were carried inside all day.
+
+That afternoon, a girl about Sora's age stepped out into the front yard, looking a little unsure. She stood alone, watching the busy street.
+
+Sora took a deep breath, walked outside, and crossed the yard. "Hi," she said. "My name is Sora. I live next door."
+
+"I'm Emma," the girl said quietly. "We just moved here from another city."
+
+"Do you know anyone here yet?" Sora asked.
+
+Emma shook her head. "Not yet. It's a little scary, starting somewhere new."
+
+"I remember when my family moved here too," Sora said. "It felt strange at first, but I made friends quickly. Would you like to see the park down the street? It's really nice."
+
+Emma's face brightened a little. "Sure, if it's okay with my parents."
+
+Emma's mother agreed, and the two girls walked together to the small park at the end of the street. They sat on the swings, talking about their old schools, their favorite games, and their families.
+
+By the time they walked home, they were both laughing about something silly Emma's little brother had done during the move.
+
+"See you tomorrow?" Sora asked as they reached their houses.
+
+"Definitely," Emma said, smiling for the first time that day.`,
+  },
+  {
+    id: 'builtin-missing-umbrella',
+    title: 'The Missing Umbrella',
+    blurb: '잃어버린 우산을 찾는 작은 소동 이야기 (초급 오리지널)',
+    text: `Daniel loved his blue umbrella with yellow stars. His grandfather had given it to him for his birthday, and he carried it everywhere, rain or shine.
+
+One rainy Tuesday, Daniel walked to the library after school, his umbrella keeping him dry the whole way. He spent an hour reading books at a table near the window.
+
+When it was time to leave, the rain had stopped, and the sun was peeking through the clouds. Daniel packed his bag and walked home happily, forgetting one important thing: his umbrella, still leaning against the library table.
+
+That evening, as the sky grew dark again, Daniel searched his room. "Where is my umbrella?" he asked, looking under his bed and behind the door.
+
+His mother helped him think back through his day. "Where did you go after school?" she asked.
+
+"The library!" Daniel remembered suddenly. "I think I left it there."
+
+The next morning, before school, Daniel and his mother stopped by the library. He hurried to the table where he had been sitting, and there it was, exactly where he had left it, leaning quietly against the chair.
+
+"Thank goodness," Daniel said, hugging the umbrella like an old friend.
+
+The librarian smiled from behind her desk. "Someone found it yesterday and brought it to me," she said. "I was hoping someone would come looking for it."
+
+From that day on, Daniel always checked under the table before leaving any room, just to make sure his umbrella was never left behind again.`,
+  },
+  {
+    id: 'builtin-little-robot-friend',
+    title: 'The Little Robot Who Wanted a Friend',
+    blurb: '친구를 찾아 나선 작은 로봇의 오리지널 동화',
+    text: `In a small workshop at the edge of town, an inventor built a little robot named Bolt. Bolt had round eyes, short metal legs, and a curious mind.
+
+Every day, the inventor worked quietly at his desk, fixing clocks and machines. Bolt watched him and helped by handing him small tools, but he often felt lonely when the workshop grew quiet.
+
+"I wish I had a friend," Bolt said one evening, looking out the window at children playing in the street.
+
+The next morning, the inventor sent Bolt outside to deliver a repaired clock to a neighbor. On his way, Bolt passed a park where children were flying kites, playing ball, and building sandcastles.
+
+He stopped and watched quietly from behind a tree, too shy to walk closer. A small girl noticed him and waved. "Hello! Are you new here?" she asked, walking over.
+
+"Yes," Bolt said nervously. "My name is Bolt. I live with the inventor in the workshop."
+
+"I'm Yuna," the girl said. "Do you want to help us build a sandcastle? We need someone with steady hands."
+
+Bolt's round eyes lit up. He had never built a sandcastle before, but his metal hands turned out to be perfect for shaping smooth towers and careful little windows.
+
+By the end of the afternoon, Bolt had helped build the tallest sandcastle in the park, and he had also made three new friends who promised to see him again the next day.
+
+Walking home that evening, Bolt no longer felt lonely. He had discovered that making a friend simply meant being brave enough to say hello.`,
+  },
 ];
