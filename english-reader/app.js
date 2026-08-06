@@ -6,6 +6,7 @@ const LS = {
   books: 'er_books_v1',
   vocab: 'er_vocab_v1',
   defCache: 'er_defcache_v1',
+  seeded: 'er_seeded_builtin_v1',
 };
 
 // ---------- storage helpers ----------
@@ -29,6 +30,32 @@ let defCache = loadJSON(LS.defCache, {});
 function saveBooks() { saveJSON(LS.books, books); }
 function saveVocab() { saveJSON(LS.vocab, vocab); }
 function saveDefCache() { saveJSON(LS.defCache, defCache); }
+
+// Seed the built-in story library into `books` the first time it's seen,
+// so the app has real content immediately without any upload/paste.
+// Each builtin id is only ever seeded once (tracked in LS.seeded) so a
+// user who deletes a builtin book won't have it silently reappear.
+const seededIds = loadJSON(LS.seeded, []);
+let seededChanged = false;
+(typeof BUILTIN_BOOKS !== 'undefined' ? BUILTIN_BOOKS : []).forEach(b => {
+  if (seededIds.includes(b.id)) return;
+  books.push({
+    id: b.id,
+    title: b.title,
+    blurb: b.blurb,
+    paragraphs: splitParagraphs(b.text),
+    progressIndex: 0,
+    builtin: true,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  seededIds.push(b.id);
+  seededChanged = true;
+});
+if (seededChanged) {
+  saveJSON(LS.seeded, seededIds);
+  saveBooks();
+}
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
@@ -105,7 +132,38 @@ function analyzeParagraph(text) {
 
 const LEVEL_LABEL = { easy: '쉬움', medium: '보통', hard: '어려움' };
 
+function bookOverallLevel(book) {
+  const counts = { easy: 0, medium: 0, hard: 0 };
+  book.paragraphs.forEach(p => { counts[analyzeParagraph(p).level]++; });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
 // ---------- library rendering ----------
+function renderBookCard(book) {
+  const pct = book.paragraphs.length ? Math.round((book.progressIndex / book.paragraphs.length) * 100) : 0;
+  const level = bookOverallLevel(book);
+  const card = document.createElement('div');
+  card.className = 'book-card';
+  card.innerHTML = `
+    <span class="paragraph-meta level-${level}" style="align-self:flex-start">${LEVEL_LABEL[level]}</span>
+    <h3>${escapeHtml(book.title)}</h3>
+    ${book.blurb ? `<div class="meta">${escapeHtml(book.blurb)}</div>` : ''}
+    <div class="meta">${book.paragraphs.length}개 문단 · ${pct}% 읽음</div>
+    <div class="book-progress-outer"><div class="book-progress-inner" style="width:${pct}%"></div></div>
+    <div class="book-card-actions">
+      <button class="btn btn-primary btn-open">${pct > 0 ? '이어서 읽기' : '읽기 시작'}</button>
+      <button class="btn btn-ghost btn-restart">처음부터</button>
+    </div>
+  `;
+  card.querySelector('.btn-open').addEventListener('click', () => openReader(book.id));
+  card.querySelector('.btn-restart').addEventListener('click', () => {
+    book.progressIndex = 0;
+    saveBooks();
+    openReader(book.id);
+  });
+  return card;
+}
+
 function renderLibrary() {
   const list = document.getElementById('book-list');
   const empty = document.getElementById('library-empty');
@@ -115,27 +173,30 @@ function renderLibrary() {
     return;
   }
   empty.classList.add('hidden');
-  books.slice().sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)).forEach(book => {
-    const pct = book.paragraphs.length ? Math.round((book.progressIndex / book.paragraphs.length) * 100) : 0;
-    const card = document.createElement('div');
-    card.className = 'book-card';
-    card.innerHTML = `
-      <h3>${escapeHtml(book.title)}</h3>
-      <div class="meta">${book.paragraphs.length}개 문단 · ${pct}% 읽음</div>
-      <div class="book-progress-outer"><div class="book-progress-inner" style="width:${pct}%"></div></div>
-      <div class="book-card-actions">
-        <button class="btn btn-primary btn-open">${pct > 0 ? '이어서 읽기' : '읽기 시작'}</button>
-        <button class="btn btn-ghost btn-restart">처음부터</button>
-      </div>
-    `;
-    card.querySelector('.btn-open').addEventListener('click', () => openReader(book.id));
-    card.querySelector('.btn-restart').addEventListener('click', () => {
-      book.progressIndex = 0;
-      saveBooks();
-      openReader(book.id);
-    });
-    list.appendChild(card);
-  });
+
+  const builtin = books.filter(b => b.builtin).sort((a, b) => a.createdAt - b.createdAt);
+  const custom = books.filter(b => !b.builtin).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+
+  if (builtin.length) {
+    const h = document.createElement('h3');
+    h.className = 'section-title';
+    h.textContent = '추천 원서 (바로 읽기)';
+    list.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'book-list-grid';
+    builtin.forEach(book => grid.appendChild(renderBookCard(book)));
+    list.appendChild(grid);
+  }
+  if (custom.length) {
+    const h = document.createElement('h3');
+    h.className = 'section-title';
+    h.textContent = '내가 추가한 원서';
+    list.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'book-list-grid';
+    custom.forEach(book => grid.appendChild(renderBookCard(book)));
+    list.appendChild(grid);
+  }
 }
 
 function escapeHtml(s) {
