@@ -137,18 +137,42 @@ body {
 }
 
 .paragraph { margin-bottom: 1.6em; scroll-margin-top: 20px; }
+.paragraph-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .paragraph-meta {
   display: inline-block;
   font-family: -apple-system, sans-serif;
   font-size: 0.68rem;
   padding: 2px 8px;
   border-radius: 999px;
-  margin-bottom: 8px;
   letter-spacing: .02em;
 }
 .level-easy { background: color-mix(in srgb, var(--easy) 20%, transparent); color: var(--easy); }
 .level-medium { background: color-mix(in srgb, var(--medium) 20%, transparent); color: var(--medium); }
 .level-hard { background: color-mix(in srgb, var(--hard) 20%, transparent); color: var(--hard); }
+
+.icon-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: -apple-system, sans-serif;
+}
+.icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.translation-block {
+  font-family: -apple-system, "Noto Sans KR", sans-serif;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left: 3px solid var(--accent);
+  padding: 10px 14px;
+  margin-top: 8px;
+  border-radius: 0 8px 8px 0;
+  line-height: 1.6;
+}
 
 .word { cursor: pointer; border-radius: 3px; }
 .word:hover { background: color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -171,8 +195,9 @@ body {
   position: absolute; top: 6px; right: 10px;
   background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-muted);
 }
-.popover-word { font-size: 1.2rem; font-weight: 600; margin-bottom: 2px; }
+.popover-word { font-size: 1.2rem; font-weight: 600; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
 .popover-phonetic { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 8px; }
+.popover-korean { font-family: -apple-system, "Noto Sans KR", sans-serif; font-weight: 600; color: var(--accent); font-size: 1rem; margin-bottom: 10px; }
 .popover-pos { font-style: italic; color: var(--accent); font-size: 0.8rem; margin-top: 8px; }
 .popover-def { margin: 2px 0 0; }
 .popover-example { color: var(--text-muted); font-size: 0.82rem; margin-top: 2px; }

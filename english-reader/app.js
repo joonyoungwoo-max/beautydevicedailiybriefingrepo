@@ -7,6 +7,7 @@ const LS = {
   vocab: 'er_vocab_v1',
   defCache: 'er_defcache_v1',
   seeded: 'er_seeded_builtin_v1',
+  translateCache: 'er_translate_cache_v1',
 };
 
 // ---------- storage helpers ----------
@@ -26,10 +27,12 @@ function saveJSON(key, value) {
 let books = loadJSON(LS.books, []);
 let vocab = loadJSON(LS.vocab, []);
 let defCache = loadJSON(LS.defCache, {});
+let translateCache = loadJSON(LS.translateCache, {});
 
 function saveBooks() { saveJSON(LS.books, books); }
 function saveVocab() { saveJSON(LS.vocab, vocab); }
 function saveDefCache() { saveJSON(LS.defCache, defCache); }
+function saveTranslateCache() { saveJSON(LS.translateCache, translateCache); }
 
 // Seed the built-in story library into `books` the first time it's seen,
 // so the app has real content immediately without any upload/paste.
@@ -262,13 +265,54 @@ function openReader(bookId) {
     p.className = 'paragraph';
     p.dataset.index = idx;
 
+    const toolbar = document.createElement('div');
+    toolbar.className = 'paragraph-toolbar';
+
     const badge = document.createElement('span');
     badge.className = 'paragraph-meta level-' + level;
     badge.textContent = `${LEVEL_LABEL[level]} · ${wordCount}단어`;
-    p.appendChild(badge);
-    p.appendChild(document.createElement('br'));
+    toolbar.appendChild(badge);
 
-    p.appendChild(renderParagraphWords(paraText, book.id));
+    const speakBtn = document.createElement('button');
+    speakBtn.className = 'icon-btn';
+    speakBtn.title = '이 문단 듣기';
+    speakBtn.textContent = '🔊';
+    speakBtn.addEventListener('click', () => speak(paraText));
+    toolbar.appendChild(speakBtn);
+
+    const transBtn = document.createElement('button');
+    transBtn.className = 'icon-btn';
+    transBtn.title = '한국어 번역 보기';
+    transBtn.textContent = '🇰🇷 번역';
+    toolbar.appendChild(transBtn);
+
+    p.appendChild(toolbar);
+
+    const textEl = document.createElement('div');
+    textEl.className = 'paragraph-text';
+    textEl.appendChild(renderParagraphWords(paraText, book.id));
+    p.appendChild(textEl);
+
+    const transEl = document.createElement('div');
+    transEl.className = 'translation-block hidden';
+    p.appendChild(transEl);
+
+    transBtn.addEventListener('click', async () => {
+      if (!transEl.classList.contains('hidden')) {
+        transEl.classList.add('hidden');
+        return;
+      }
+      if (!transEl.dataset.loaded) {
+        transEl.textContent = '번역 중...';
+        transEl.classList.remove('hidden');
+        const ko = await translateToKorean(paraText);
+        transEl.textContent = ko || '번역을 가져오지 못했어요.';
+        transEl.dataset.loaded = '1';
+      } else {
+        transEl.classList.remove('hidden');
+      }
+    });
+
     content.appendChild(p);
   });
 
@@ -323,12 +367,24 @@ function updateReaderProgressBar(book) {
 
 document.getElementById('btn-back-to-library').addEventListener('click', () => {
   currentBookId = null;
+  stopReadingAloud();
   switchView('library');
+});
+
+document.getElementById('btn-read-aloud').addEventListener('click', () => {
+  if (readAloudActive) {
+    stopReadingAloud();
+    return;
+  }
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  readParagraphsAloud(book.progressIndex || 0);
 });
 
 document.getElementById('btn-delete-book').addEventListener('click', () => {
   if (!currentBookId) return;
   if (!confirm('이 원서를 삭제할까요? 저장된 단어는 유지됩니다.')) return;
+  stopReadingAloud();
   books = books.filter(b => b.id !== currentBookId);
   saveBooks();
   currentBookId = null;
@@ -359,6 +415,94 @@ function debounce(fn, wait) {
     clearTimeout(t);
     t = setTimeout(() => fn(...args), wait);
   };
+}
+
+// ---------- Korean translation (MyMemory API) ----------
+const POS_KO = {
+  noun: '명사', verb: '동사', adjective: '형용사', adverb: '부사',
+  pronoun: '대명사', preposition: '전치사', conjunction: '접속사',
+  interjection: '감탄사', determiner: '한정사', article: '관사',
+  exclamation: '감탄사', phrase: '구', idiom: '숙어', numeral: '수사',
+};
+
+function translateChunk(text) {
+  const key = 'w:' + text;
+  if (translateCache[key]) return Promise.resolve(translateCache[key]);
+  return fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|ko`)
+    .then(res => res.json())
+    .then(data => {
+      const translated = data?.responseData?.translatedText || '';
+      translateCache[key] = translated;
+      saveTranslateCache();
+      return translated;
+    })
+    .catch(() => '');
+}
+
+// MyMemory's free tier caps requests at ~500 chars, so long paragraphs
+// are translated in sentence-sized pieces and stitched back together.
+async function translateToKorean(text) {
+  if (text.length <= 480) return translateChunk(text);
+  const sentences = text.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g) || [text];
+  const parts = [];
+  for (const s of sentences) {
+    const part = await translateChunk(s.trim());
+    if (part) parts.push(part);
+  }
+  return parts.join(' ');
+}
+
+// ---------- text-to-speech ----------
+const canSpeak = 'speechSynthesis' in window;
+
+function speak(text, rate) {
+  if (!canSpeak) { showToast('이 브라우저는 음성 읽기를 지원하지 않아요'); return; }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US';
+  utter.rate = rate || 0.9;
+  window.speechSynthesis.speak(utter);
+}
+
+function stopSpeaking() {
+  if (canSpeak) window.speechSynthesis.cancel();
+}
+
+let readAloudActive = false;
+function readParagraphsAloud(startIndex) {
+  if (!canSpeak) { showToast('이 브라우저는 음성 읽기를 지원하지 않아요'); return; }
+  const content = document.getElementById('reader-content');
+  const paraEls = content.querySelectorAll('.paragraph');
+  readAloudActive = true;
+  updatePlayAllButton();
+
+  const speakFrom = (i) => {
+    if (!readAloudActive || i >= paraEls.length) {
+      readAloudActive = false;
+      updatePlayAllButton();
+      return;
+    }
+    const textEl = paraEls[i].querySelector('.paragraph-text');
+    const utter = new SpeechSynthesisUtterance(textEl ? textEl.textContent : '');
+    utter.lang = 'en-US';
+    utter.rate = 0.9;
+    utter.onend = () => { if (readAloudActive) speakFrom(i + 1); };
+    utter.onerror = () => { readAloudActive = false; updatePlayAllButton(); };
+    window.speechSynthesis.speak(utter);
+  };
+  speakFrom(startIndex);
+}
+
+function stopReadingAloud() {
+  readAloudActive = false;
+  stopSpeaking();
+  updatePlayAllButton();
+}
+
+function updatePlayAllButton() {
+  const btn = document.getElementById('btn-read-aloud');
+  if (!btn) return;
+  btn.textContent = readAloudActive ? '⏸ 듣기 정지' : '🔊 전체 듣기';
 }
 
 // ---------- word popover + dictionary lookup ----------
@@ -417,26 +561,32 @@ async function fetchDefinition(word) {
   }
 }
 
-function renderPopoverBody(word, entry, contextText, bookId) {
+async function renderPopoverBody(word, entry, contextText, bookId) {
   const body = document.getElementById('popover-body');
-  let html = `<div class="popover-word">${escapeHtml(word)}</div>`;
+  let html = `<div class="popover-word">${escapeHtml(word)} <button id="popover-speak-btn" class="icon-btn" title="발음 듣기">🔊</button></div>`;
   if (entry.found) {
     if (entry.phonetic) html += `<div class="popover-phonetic">${escapeHtml(entry.phonetic)}</div>`;
+  }
+  html += `<div class="popover-korean" id="popover-korean">뜻(한국어) 불러오는 중...</div>`;
+  if (entry.found) {
     entry.meanings.forEach(m => {
-      html += `<div class="popover-pos">${escapeHtml(m.partOfSpeech)}</div>`;
+      html += `<div class="popover-pos">${escapeHtml(POS_KO[m.partOfSpeech] || m.partOfSpeech)}</div>`;
       m.definitions.forEach(d => {
         html += `<div class="popover-def">${escapeHtml(d.definition)}</div>`;
         if (d.example) html += `<div class="popover-example">e.g. ${escapeHtml(d.example)}</div>`;
       });
     });
   } else {
-    html += `<div class="popover-loading">사전에서 뜻을 찾지 못했어요.</div>`;
+    html += `<div class="popover-loading">영어 사전에서 뜻을 찾지 못했어요.</div>`;
   }
   const alreadySaved = vocab.some(v => v.word === word && v.bookId === bookId);
   html += `<div class="popover-actions">
     <button id="popover-add-btn" class="btn btn-primary" ${alreadySaved ? 'disabled' : ''}>${alreadySaved ? '단어장에 있음' : '단어장에 추가'}</button>
   </div>`;
   body.innerHTML = html;
+
+  document.getElementById('popover-speak-btn').addEventListener('click', () => speak(word, 0.8));
+
   const addBtn = document.getElementById('popover-add-btn');
   if (addBtn && !alreadySaved) {
     addBtn.addEventListener('click', () => {
@@ -446,21 +596,27 @@ function renderPopoverBody(word, entry, contextText, bookId) {
       document.querySelectorAll(`.word[data-word="${cssEscape(word)}"]`).forEach(el => el.classList.add('saved'));
     });
   }
+
+  const koEl = document.getElementById('popover-korean');
+  const koWord = await translateToKorean(word);
+  koEl.textContent = koWord ? `뜻: ${koWord}` : '한국어 뜻을 가져오지 못했어요.';
 }
 
 function cssEscape(s) {
   return s.replace(/["\\]/g, '\\$&');
 }
 
-function addToVocab(word, entry, contextText, bookId) {
+async function addToVocab(word, entry, contextText, bookId) {
   const book = books.find(b => b.id === bookId);
   const definition = entry.found && entry.meanings[0]?.definitions[0]?.definition
     ? entry.meanings[0].definitions[0].definition
     : '(뜻 없음)';
+  const koDefinition = await translateToKorean(word);
   vocab.push({
     id: uid(),
     word,
     definition,
+    koDefinition: koDefinition || '',
     context: contextText.slice(0, 200),
     bookId,
     bookTitle: book ? book.title : '',
@@ -469,6 +625,7 @@ function addToVocab(word, entry, contextText, bookId) {
   });
   saveVocab();
   showToast(`"${word}" 단어장에 추가했어요`);
+  if (document.getElementById('view-vocab').classList.contains('active')) renderVocabList();
 }
 
 // ---------- vocab view ----------
@@ -492,11 +649,13 @@ function renderVocabList() {
     row.className = 'vocab-item' + (v.mastered ? ' mastered' : '');
     row.innerHTML = `
       <span class="vw-word">${escapeHtml(v.word)}</span>
-      <span class="vw-def">${escapeHtml(v.definition)}</span>
+      <span class="vw-def">${escapeHtml(v.koDefinition || v.definition)}</span>
       <span class="vw-source">${escapeHtml(v.bookTitle || '')}</span>
+      <button class="icon-btn btn-speak-vocab" title="발음 듣기">🔊</button>
       <button class="btn-toggle-mastered" title="${v.mastered ? '외운 단어 해제' : '외운 단어로 표시'}">${v.mastered ? '↺' : '✓'}</button>
       <button class="btn-delete-vocab" title="삭제">🗑</button>
     `;
+    row.querySelector('.btn-speak-vocab').addEventListener('click', () => speak(v.word, 0.8));
     row.querySelector('.btn-toggle-mastered').addEventListener('click', () => {
       v.mastered = !v.mastered;
       saveVocab();
@@ -552,8 +711,9 @@ function renderFlashcard() {
   const v = flashDeck[flashIndex];
   document.getElementById('flashcard-progress').textContent = `${flashIndex + 1} / ${flashDeck.length}`;
   document.getElementById('flashcard-word').textContent = v.word;
-  document.getElementById('flashcard-def').textContent = v.definition;
+  document.getElementById('flashcard-def').textContent = v.koDefinition || v.definition;
   document.getElementById('flashcard-source').textContent = v.bookTitle ? `출처: ${v.bookTitle}` : '';
+  speak(v.word, 0.8);
 }
 
 document.getElementById('flashcard').addEventListener('click', () => {
